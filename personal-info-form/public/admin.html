@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Private Responses</title>
+  <style>
+    *{box-sizing:border-box}body{margin:0;padding:28px 16px;background:#f6f7fb;color:#202124;font-family:Arial,Helvetica,sans-serif}
+    main{max-width:1000px;margin:auto}.panel{background:white;border:1px solid #e1e4ea;border-radius:12px;padding:22px;margin-bottom:14px}
+    h1{margin:0 0 8px;font-size:25px}p{color:#5f6368;line-height:1.5}
+    input{padding:11px;border:1px solid #b8bdc7;border-radius:6px;font:inherit;width:min(100%,360px)}
+    button{padding:11px 16px;background:#6750a4;color:white;border:0;border-radius:6px;font-weight:600;cursor:pointer;margin:5px 5px 5px 0}
+    button.secondary{background:#ece8f6;color:#35245f}.muted{color:#666;font-size:13px}
+    .entry{border-top:1px solid #e7e8ec;padding:18px 0}.entry h2{font-size:16px;margin:0 0 5px}
+    dl{display:grid;grid-template-columns:180px 1fr;gap:8px;margin:14px 0 0}dt{font-weight:600;color:#555}dd{margin:0;overflow-wrap:anywhere}
+    #status{font-size:14px;color:#b3261e}@media(max-width:560px){dl{grid-template-columns:1fr;gap:3px}dd{margin-bottom:8px}}
+  </style>
+</head>
+<body><main>
+  <section class="panel">
+    <h1>Private response dashboard</h1>
+    <p>Sign in with the admin username and password configured by the site owner. Responses are private.</p>
+    <input id="username" autocomplete="username" placeholder="Admin username" value="admin">
+    <input id="password" type="password" autocomplete="current-password" placeholder="Admin password">
+    <button id="load">View responses</button>
+    <button class="secondary" id="export" hidden>Export CSV</button>
+    <span id="status" role="status"></span>
+    <p class="muted">For security, use a strong unique password and do not share this dashboard link.</p>
+  </section>
+  <section class="panel"><div id="results"><p>No responses loaded.</p></div></section>
+</main>
+<script>
+  let rows = [];
+  let auth = "";
+  const statusEl = document.getElementById("status");
+  const labels = {
+    fullName:"Full name",fatherName:"Father's name",motherName:"Mother's name",dateOfBirth:"Date of birth",
+    mobile:"Mobile number",whatsapp:"WhatsApp number",email:"Email address",address:"Residential address",
+    education:"Education or occupation",introduction:"About"
+  };
+  const safe = value => String(value ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+  document.getElementById("load").addEventListener("click", async () => {
+    statusEl.textContent = "";
+    auth = "Basic " + btoa(unescape(encodeURIComponent(document.getElementById("username").value + ":" + document.getElementById("password").value)));
+    try {
+      const response = await fetch("/api/admin/submissions", { headers: { Authorization: auth } });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not load responses.");
+      rows = result.submissions || [];
+      render();
+      document.getElementById("export").hidden = rows.length === 0;
+    } catch (error) {
+      statusEl.textContent = error.message;
+      document.getElementById("results").innerHTML = "<p>Unable to load responses.</p>";
+    }
+  });
+  function render() {
+    const target = document.getElementById("results");
+    if (!rows.length) { target.innerHTML = "<p>No submissions yet.</p>"; return; }
+    target.innerHTML = "<p>" + rows.length + " response(s)</p>" + rows.map((row, i) => {
+      const answers = row.answers || {};
+      const details = Object.keys(labels).map(key => "<dt>" + labels[key] + "</dt><dd>" + (safe(answers[key]) || "Not provided") + "</dd>").join("");
+      return "<article class='entry'><h2>Response #" + safe(row.id) + "</h2><p class='muted'>" + safe(new Date(row.created_at).toLocaleString()) + "</p><dl>" + details + "</dl></article>";
+    }).join("");
+  }
+  document.getElementById("export").addEventListener("click", () => {
+    const keys = Object.keys(labels);
+    const quote = value => '"' + String(value ?? "").replace(/"/g, '""') + '"';
+    const csv = [["ID","Submitted at",...keys.map(k => labels[k])], ...rows.map(row => [row.id,row.created_at,...keys.map(k => row.answers?.[k] || "")])]
+      .map(line => line.map(quote).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], {type:"text/csv;charset=utf-8"}));
+    const a = document.createElement("a"); a.href = url; a.download = "form-responses.csv"; a.click(); URL.revokeObjectURL(url);
+  });
+</script></body></html>
