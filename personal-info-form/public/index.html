@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#f6f7fb">
+  <title>Personal Information</title>
+  <style>
+    :root{font-family:Arial,Helvetica,sans-serif;color:#202124;background:#f6f7fb;font-synthesis:none}
+    *{box-sizing:border-box}body{margin:0;padding:38px 16px}
+    main{max-width:720px;margin:auto}.top{height:10px;background:#6750a4;border-radius:12px 12px 0 0}
+    .card{background:#fff;border:1px solid #e3e5eb;border-radius:12px;margin-bottom:14px;padding:26px;box-shadow:0 1px 2px #1822300a}
+    h1{font-size:27px;margin:0 0 10px;font-weight:650}p{line-height:1.55;color:#5f6368}
+    .hint{font-size:13px}.field{margin:23px 0}.field label{display:block;font-weight:600;margin-bottom:9px}
+    .required{color:#b3261e}input,textarea{font:inherit;width:100%;border:0;border-bottom:1px solid #9aa0a6;padding:10px 2px;background:transparent;outline:none}
+    input:focus,textarea:focus{border-bottom:2px solid #6750a4}textarea{min-height:75px;resize:vertical}
+    .consent{display:flex;gap:10px;align-items:flex-start;font-size:14px;line-height:1.5}.consent input{width:auto;margin-top:3px}
+    button{background:#6750a4;color:#fff;border:0;border-radius:7px;padding:12px 22px;font-size:15px;font-weight:600;cursor:pointer}
+    button:disabled{opacity:.6;cursor:wait}.foot{font-size:12px;text-align:center;color:#73777f}
+    #status{margin-left:12px;font-size:14px}.success{color:#137333}.error{color:#b3261e}
+    @media(max-width:520px){body{padding:18px 10px}.card{padding:21px 18px}h1{font-size:23px}}
+  </style>
+</head>
+<body>
+<main>
+  <div class="top"></div>
+  <section class="card">
+    <h1>Personal Information</h1>
+    <p>Please fill in the details below. Required questions are marked with an asterisk.</p>
+    <p class="hint">Your answers will be sent to the form owner and stored so they can review your submission. Do not include information you are uncomfortable sharing.</p>
+  </section>
+  <form id="personalForm">
+    <section class="card">
+      <div class="field"><label for="fullName">1. Full name <span class="required">*</span></label><input id="fullName" name="fullName" maxlength="150" autocomplete="name" required></div>
+      <div class="field"><label for="fatherName">2. Father's name <span class="required">*</span></label><input id="fatherName" name="fatherName" maxlength="150" required></div>
+      <div class="field"><label for="motherName">3. Mother's name <span class="required">*</span></label><input id="motherName" name="motherName" maxlength="150" required></div>
+      <div class="field"><label for="dateOfBirth">4. Date of birth</label><input id="dateOfBirth" name="dateOfBirth" type="date"></div>
+      <div class="field"><label for="mobile">5. Mobile number <span class="required">*</span></label><input id="mobile" name="mobile" type="tel" maxlength="30" autocomplete="tel" required></div>
+      <div class="field"><label for="whatsapp">6. WhatsApp number (optional)</label><input id="whatsapp" name="whatsapp" type="tel" maxlength="30"></div>
+      <div class="field"><label for="email">7. Email address (optional)</label><input id="email" name="email" type="email" maxlength="254" autocomplete="email"></div>
+      <div class="field"><label for="address">8. Residential address <span class="required">*</span></label><textarea id="address" name="address" maxlength="1000" autocomplete="street-address" required></textarea></div>
+      <div class="field"><label for="education">9. Education or occupation</label><input id="education" name="education" maxlength="250"></div>
+      <div class="field"><label for="introduction">10. A little about yourself (optional)</label><textarea id="introduction" name="introduction" maxlength="1000"></textarea></div>
+    </section>
+    <section class="card">
+      <label class="consent"><input type="checkbox" id="consent" required><span>I understand that the information I provide will be stored and reviewed by the form owner. I am choosing to submit these details.</span></label>
+      <p class="hint">Only submit this form if you are comfortable sharing the information requested.</p>
+      <button id="submit" type="submit">Submit</button><span id="status" role="status"></span>
+    </section>
+  </form>
+  <p class="foot">Personal Information Form</p>
+</main>
+<script>
+  const form = document.getElementById("personalForm");
+  const statusEl = document.getElementById("status");
+  const button = document.getElementById("submit");
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    statusEl.textContent = "";
+    button.disabled = true;
+    const data = Object.fromEntries(new FormData(form).entries());
+    data.consent = document.getElementById("consent").checked;
+    try {
+      const response = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data)
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Submission failed.");
+      form.reset();
+      statusEl.className = "success";
+      statusEl.textContent = "Your response has been submitted.";
+    } catch (error) {
+      statusEl.className = "error";
+      statusEl.textContent = error.message;
+    } finally {
+      button.disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
